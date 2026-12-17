@@ -132,7 +132,7 @@
     <section class="panel" aria-labelledby="search-heading">
       <div class="panel-heading">
         <h2 id="search-heading">Find publications</h2>
-        <p class="small-text">Choose a search field and enter a keyword or ID.</p>
+        <p class="small-text">Enter an exact keyword (e.g. SQL, routing or sensor data) or an author or institution ID.</p>
       </div>
       <form class="search-form" method="get" action="{{ url_for('home') }}">
         <label>Search by
@@ -221,7 +221,7 @@
                 <label>First author ID <input type="number" name="author" min="1" required></label>
               {% endif %}
               {% if action == 'delete' %}
-                <label class="confirm"><input type="checkbox" required><span>Confirm deletion of this publication</span></label>
+                <label class="confirm"><input type="checkbox" name="confirm" value="yes" required><span>Confirm deletion of this publication</span></label>
               {% endif %}
               <button class="primary" type="submit">{{ action|capitalize }} publication</button>
             </form>

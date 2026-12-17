@@ -53,7 +53,12 @@ def connect(role):
     )
 
 
-def database_message(error):
+def database_message(error, operation=None):
+    if error.errno in (1054, 1142, 1143, 1146, 1356, 1370, 1449) and operation in ("keyword", "delete"):
+        return (f"MySQL error {error.errno}. Check the view, procedure and permissions "
+                "in sql/06_app.sql. Ask the database administrator to run that file.")
+    if error.errno == 1305 and operation == "delete":
+        return "The delete procedure is missing. Ask the administrator to run sql/06_app.sql."
     if error.errno == 1045:
         return "MySQL rejected the account. Check .local/db.ini or the environment variables."
     if error.errno == 1044:
@@ -112,7 +117,7 @@ def home():
         except ValueError:
             problem = "Enter a number for the author or institution ID."
         except mysql.Error as error:
-            problem = database_message(error)
+            problem = database_message(error, kind)
     return render_template("index.html", role=role, kind=kind, term=term, rows=rows,
                            empty_catalog=empty_catalog, problem=problem)
 
@@ -126,6 +131,8 @@ def change(action):
         abort(404)
 
     try:
+        if action == "delete" and form.get("confirm") != "yes":
+            raise ValueError("Confirm deletion before removing a publication.")
         if action in ("update", "delete"):
             publication_id = form.get("id", type=int)
             if publication_id is None:
@@ -159,7 +166,7 @@ def change(action):
     except ValueError as error:
         flash(str(error))
     except mysql.Error as error:
-        flash(database_message(error))
+        flash(database_message(error, action))
     return redirect(url_for("home"))
 
 

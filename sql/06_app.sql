@@ -6,6 +6,8 @@ FROM keyword AS k
 JOIN publication_keyword AS pk ON pk.keyword_id = k.keyword_id
 JOIN publication AS p ON p.publication_id = pk.publication_id;
 
+GRANT SELECT ON v_publications_by_keyword TO 'pls_reader', 'pls_editor';
+
 DELIMITER //
 CREATE PROCEDURE sp_delete_publication(IN p_id INT)
 BEGIN
@@ -31,5 +33,12 @@ BEGIN
 END//
 DELIMITER ;
 
-GRANT SELECT ON v_publications_by_keyword TO 'pls_reader','pls_editor';
 GRANT EXECUTE ON PROCEDURE sp_delete_publication TO 'pls_editor';
+
+-- Check installation without changing any publication. The original sample has 14 SQL matches.
+SELECT COUNT(DISTINCT publication_id) AS sql_matches,
+       EXISTS (SELECT 1 FROM information_schema.ROUTINES
+               WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = 'PROCEDURE'
+                 AND ROUTINE_NAME = 'sp_delete_publication') AS delete_procedure_present
+FROM v_publications_by_keyword
+WHERE keyword_text = 'SQL';
