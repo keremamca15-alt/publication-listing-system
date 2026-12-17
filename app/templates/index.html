@@ -73,7 +73,8 @@
     .empty-state strong { display: block; font-size: 1rem; color: var(--ink); margin-bottom: 5px; }
     .empty-state p { margin: 0; }
     .message, .problem { padding: 13px 16px; border-radius: 10px; border: 1px solid #c5ddcf; background: #eaf4ed; color: #24583f; margin: 0 0 18px; font-size: .9rem; overflow-wrap: anywhere; }
-    .problem { margin: 0 25px 25px; color: #922f38; border-color: #edc6ca; background: #fff3f3; }
+    .problem { margin: 0 25px 25px; }
+    .problem, .message.error { color: #922f38; border-color: #edc6ca; background: #fff3f3; }
     .editor-panel .panel-heading { padding-bottom: 19px; }
     .operation { border-top: 1px solid var(--line); }
     summary { display: flex; align-items: center; gap: 11px; list-style: none; padding: 17px 20px; color: var(--ink); user-select: none; }
@@ -125,8 +126,12 @@
     <h1>Publication catalog</h1>
     <p class="subtitle">{% if role == 'editor' %}Search and manage the research publications in the catalog.{% else %}Explore research publications by keyword, author or institution.{% endif %}</p>
   </div>
-  {% for message in get_flashed_messages() %}
-    <p class="message" role="status">{{ message }}</p>
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    {% if category == 'error' %}
+      <p class="message error" role="alert">{{ message }}</p>
+    {% else %}
+      <p class="message" role="status">{{ message }}</p>
+    {% endif %}
   {% endfor %}
   <div class="workspace {{ role }}">
     <section class="panel" aria-labelledby="search-heading">
@@ -159,7 +164,6 @@
         {% if empty_catalog %}
           <div class="empty-state" role="status">
             <strong>The publication catalog is empty.</strong>
-            <p>Open <b>ORNEK_VERI.sql</b> in MySQL Workbench, run the file and refresh this page.</p>
           </div>
         {% elif rows %}
           <div class="results">

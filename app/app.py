@@ -54,11 +54,31 @@ def connect(role):
 
 
 def database_message(error, operation=None):
-    if error.errno in (1054, 1142, 1143, 1146, 1356, 1370, 1449) and operation in ("keyword", "delete"):
-        return (f"MySQL error {error.errno}. Check the view, procedure and permissions "
-                "in sql/06_app.sql. Ask the database administrator to run that file.")
-    if error.errno == 1305 and operation == "delete":
-        return "The delete procedure is missing. Ask the administrator to run sql/06_app.sql."
+    if error.errno in (1142, 1143, 1370):
+        action = {
+            "keyword": "search by keyword",
+            "author": "search by author",
+            "institution": "search by institution",
+            "catalog": "check whether the catalog is empty",
+            "add": "add publications",
+            "update": "update publications",
+            "delete": "delete publications",
+        }.get(operation, "perform this action")
+        return f"This database account does not have permission to {action} (MySQL {error.errno})."
+    if error.errno == 1146:
+        if operation in SEARCH:
+            return f"The database view for {operation} search is missing (MySQL 1146)."
+        return "A required database table is missing (MySQL 1146)."
+    if error.errno == 1305:
+        if operation in ("add", "delete"):
+            return f"The procedure used to {operation} publications is missing (MySQL 1305)."
+        return "A required database routine is missing (MySQL 1305)."
+    if error.errno == 1054:
+        return "A required column is missing. Check that the database schema matches the app (MySQL 1054)."
+    if error.errno == 1356:
+        return "MySQL cannot read this view. Check its source tables, columns and access rights (MySQL 1356)."
+    if error.errno == 1449:
+        return "The MySQL account that owns this view or routine no longer exists (MySQL 1449)."
     if error.errno == 1045:
         return "MySQL rejected the account. Check .local/db.ini or the environment variables."
     if error.errno == 1044:
@@ -105,6 +125,7 @@ def home():
     empty_catalog = False
     problem = ""
     if term:
+        operation = kind
         try:
             value = term if kind == "keyword" else int(term)
             with closing(connect(role)) as conn, closing(conn.cursor()) as cur:
@@ -112,12 +133,13 @@ def home():
                 rows = cur.fetchall()
                 # Only the editor has direct access to publication IDs.
                 if not rows and role == "editor":
+                    operation = "catalog"
                     cur.execute("SELECT publication_id FROM publication LIMIT 1")
                     empty_catalog = cur.fetchone() is None
         except ValueError:
             problem = "Enter a number for the author or institution ID."
         except mysql.Error as error:
-            problem = database_message(error, kind)
+            problem = database_message(error, operation)
     return render_template("index.html", role=role, kind=kind, term=term, rows=rows,
                            empty_catalog=empty_catalog, problem=problem)
 
@@ -125,7 +147,7 @@ def home():
 @app.post("/change/<action>")
 def change(action):
     if session.get("role") != "editor":
-        abort(403)
+        abort(403, description="Only the Editor role can add, update or delete publications.")
     form = request.form
     if action not in ("add", "update", "delete"):
         abort(404)
@@ -159,14 +181,17 @@ def change(action):
                     "WHERE publication_id = %s",
                     (title, year, publication_id),
                 )
-                flash("Publication updated." if cur.rowcount else "Publication ID not found.")
+                if cur.rowcount:
+                    flash("Publication updated.")
+                else:
+                    flash("Publication ID not found.", "error")
             else:
                 cur.callproc("sp_delete_publication", (publication_id,))
                 flash("Publication deleted.")
     except ValueError as error:
-        flash(str(error))
+        flash(str(error), "error")
     except mysql.Error as error:
-        flash(database_message(error, action))
+        flash(database_message(error, action), "error")
     return redirect(url_for("home"))
 
 
