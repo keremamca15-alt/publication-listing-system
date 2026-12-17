@@ -3,47 +3,91 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173e35">
   <title>Choose a role · Publication Listing</title>
   <style>
+    :root {
+      color-scheme: light;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      --ink: #192e29;
+      --muted: #536b64;
+      --accent: #17644f;
+      --line: #dce5e0;
+      --canvas: #f4f7f5;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; min-height: 100svh; display: grid; place-items: center;
-           padding: 24px; background: #eef4f1; color: #183b36; font: 16px/1.5 Arial, sans-serif; }
-    main { width: min(100%, 640px); background: white; border: 1px solid #cbd8d3; border-radius: 18px;
-           padding: clamp(22px, 5vw, 44px); box-shadow: 0 14px 42px #183b3610; }
-    .brand { display: flex; align-items: center; gap: 9px; color: #155a4d; font-weight: bold; }
-    h1 { font-size: clamp(1.7rem, 5vw, 2.2rem); line-height: 1.2; letter-spacing: -.03em; margin: 24px 0; }
-    form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    button { display: flex; flex-direction: column; align-items: start; text-align: left; background: white;
-             color: inherit; padding: 20px; font: inherit; cursor: pointer; border-radius: 12px; border: 1px solid #b5ccc3; }
-    button:hover, button:focus-visible { background: #f0f8f4; border-color: #155a4d; }
-    button:focus-visible { outline: 3px solid #155a4d; outline-offset: 3px; }
-    svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-    button svg { color: #155a4d; margin-bottom: 16px; }
-    strong { display: flex; justify-content: space-between; width: 100%; font-size: 1.25rem; }
-    .description { margin-top: 5px; font-size: .95rem; color: #49625c; }
-    @media (max-width: 540px) { form { grid-template-columns: 1fr; } button svg { margin-bottom: 8px; } }
+    body { margin: 0; min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: clamp(18px, 5vw, 48px); background: var(--canvas); color: var(--ink); line-height: 1.5; }
+    main { width: min(100%, 1060px); display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); border: 1px solid var(--line); border-radius: 24px; overflow: hidden; background: white; box-shadow: 0 18px 64px rgba(24, 54, 44, .09); }
+    .intro { display: flex; flex-direction: column; gap: 34px; justify-content: space-between; padding: clamp(27px, 5vw, 52px); min-height: 510px; background: #173e35; color: white; }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 1.03rem; font-weight: 650; letter-spacing: -.025em; }
+    .brand-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; border: 1px solid #6c9787; color: #c9ecdb; flex: 0 0 auto; }
+    svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(2.25rem, 4.5vw, 3.5rem); line-height: 1.08; letter-spacing: -.055em; font-weight: 700; margin-bottom: 18px; }
+    .intro p { color: #c9ded4; max-width: 28ch; font-size: 1.02rem; }
+    .topics { display: flex; gap: 7px; flex-wrap: wrap; }
+    .topics span { padding: 6px 11px; border: 1px solid #52796b; border-radius: 999px; color: #dbece2; font-size: .78rem; }
+    .choose { padding: clamp(27px, 5vw, 52px); display: flex; flex-direction: column; justify-content: center; }
+    h2 { font-size: clamp(1.6rem, 3vw, 2rem); line-height: 1.2; letter-spacing: -.04em; font-weight: 700; margin-bottom: 8px; }
+    .choose > p { color: var(--muted); margin-bottom: 25px; font-size: .95rem; }
+    form { display: grid; gap: 12px; }
+    .role-card { display: flex; align-items: flex-start; gap: 15px; text-align: left; background: white; color: var(--ink); border: 1px solid #cedbd3; border-radius: 14px; padding: 20px 17px; width: 100%; cursor: pointer; font: inherit; transition: background .15s, border .15s, box-shadow .15s; }
+    .role-card:hover { background: #f4f9f6; border-color: #6a9c84; box-shadow: 0 3px 12px #173e3509; }
+    .role-card:focus-visible { outline: 3px solid #3c9476; outline-offset: 3px; }
+    .role-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 11px; background: #eaf4ed; color: var(--accent); flex: 0 0 auto; }
+    .role-copy { display: grid; gap: 5px; flex: 1; }
+    .role-name { font-size: 1.13rem; font-weight: 680; letter-spacing: -.02em; }
+    .description { font-size: .86rem; color: var(--muted); }
+    .permissions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .permissions span { font-size: .72rem; padding: 3px 7px; color: #3c5f4c; background: #edf4ef; border-radius: 5px; }
+    .arrow { color: var(--accent); font-size: 1.25rem; margin: 1px 0 0 auto; }
+    @media (max-width: 800px) {
+      main { grid-template-columns: 1fr; }
+      .intro { min-height: auto; gap: 24px; }
+      .intro p { max-width: 42ch; }
+    }
+    @media (max-width: 400px) { .role-card { padding: 15px 12px; gap: 10px; } .role-icon { width: 36px; height: 36px; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
   </style>
 </head>
 <body>
 <main>
-  <div class="brand">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h5q4 0 4 3 0-3 4-3h5v15h-5q-4 0-4 2-1-2-4-2H3zM12 7v14"/></svg>
-    Publication Listing
-  </div>
-  <h1>Choose your role</h1>
-  <form method="post" action="{{ url_for('select_role') }}">
-    <input type="hidden" name="token" value="{{ session.token }}">
-    <button name="role" value="reader">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-      <strong>Reader <span aria-hidden="true">→</span></strong>
-      <span class="description">Find publications by keyword, author or institution.</span>
-    </button>
-    <button name="role" value="editor">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 12-12a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1zM14 5l5 5"/></svg>
-      <strong>Editor <span aria-hidden="true">→</span></strong>
-      <span class="description">Search, add, update and delete publications.</span>
-    </button>
-  </form>
+  <section class="intro" aria-labelledby="catalog-heading">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 4h5q4 0 4 3 0-3 4-3h5v15h-5q-4 0-4 2-1-2-4-2H3zM12 7v14"/></svg></span>
+      Publication Listing
+    </div>
+    <div>
+      <h1 id="catalog-heading">Explore the research catalog.</h1>
+      <p>Discover and manage academic publications, authors and institutions in one place.</p>
+    </div>
+    <div class="topics"><span>Publications</span><span>Authors</span><span>Institutions</span></div>
+  </section>
+  <section class="choose" aria-labelledby="role-heading">
+    <h2 id="role-heading">Choose your role</h2>
+    <p>Select how you would like to access the catalog.</p>
+    <form method="post" action="{{ url_for('select_role') }}">
+      <input type="hidden" name="token" value="{{ session.token }}">
+      <button class="role-card" type="submit" name="role" value="reader">
+        <span class="role-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></span>
+        <span class="role-copy">
+          <span class="role-name">Reader</span>
+          <span class="description">Find publications by keyword, author or institution.</span>
+          <span class="permissions"><span>Search</span><span>View results</span></span>
+        </span>
+        <span class="arrow" aria-hidden="true">→</span>
+      </button>
+      <button class="role-card" type="submit" name="role" value="editor">
+        <span class="role-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 12-12a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1zM14 5l5 5"/></svg></span>
+        <span class="role-copy">
+          <span class="role-name">Editor</span>
+          <span class="description">Search the catalog and manage publication records.</span>
+          <span class="permissions"><span>Search</span><span>Add</span><span>Update</span><span>Delete</span></span>
+        </span>
+        <span class="arrow" aria-hidden="true">→</span>
+      </button>
+    </form>
+  </section>
 </main>
 </body>
 </html>

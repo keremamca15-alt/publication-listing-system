@@ -3,109 +3,233 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173e35">
   <title>Publication Listing</title>
   <style>
+    :root {
+      color-scheme: light;
+      --ink: #192e29;
+      --muted: #536b64;
+      --accent: #17644f;
+      --accent-dark: #104b3b;
+      --surface: #fff;
+      --canvas: #f4f7f5;
+      --line: #dce5e0;
+      --tint: #edf5f0;
+      --danger: #a12d36;
+      --radius: 16px;
+      --shadow: 0 5px 24px rgba(24, 54, 44, .045);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      font-size: 16px;
+    }
     * { box-sizing: border-box; }
-    body { max-width: 960px; margin: 32px auto; padding: 0 16px; color: #183b36; background: #f6f8f7; font: 16px/1.5 Arial, sans-serif; }
-    header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
-    h1 { margin: 0; font-size: clamp(1.5rem, 5vw, 2rem); }
-    header form { align-items: center; }
-    header strong { color: #155a4d; }
-    header button { background: white; color: #155a4d; padding: 6px 12px; }
-    header button:hover { background: #e1efea; }
-    h2 { font-size: 1.25rem; margin: 0 0 12px; }
-    section, details { padding: 18px; background: white; border: 1px solid #cbd8d3; border-radius: 6px; margin: 12px 0; }
-    summary { cursor: pointer; font-weight: 700; }
-    details[open] form { margin-top: 14px; }
-    form { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
-    label { display: grid; gap: 3px; }
-    input, select, button { font: inherit; padding: 5px 8px; }
-    button { background: #155a4d; color: white; border: 1px solid #155a4d; border-radius: 4px; cursor: pointer; }
-    input[type="number"] { width: 10em; }
+    body { margin: 0; min-height: 100vh; color: var(--ink); background: var(--canvas); line-height: 1.5; }
+    button, input, select { font: inherit; }
+    button, summary { cursor: pointer; }
+    a { color: var(--accent); }
+    :focus-visible { outline: 3px solid #3c9476; outline-offset: 3px; }
+    .topbar { background: #173e35; color: white; border-bottom: 1px solid #244d43; }
+    .topbar-inner { max-width: 1380px; margin: 0 auto; min-height: 76px; padding: 14px clamp(20px, 4vw, 54px); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 650; letter-spacing: -.025em; font-size: 1.08rem; }
+    .brand-icon { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #6c9787; border-radius: 9px; color: #c9ecdb; }
+    .brand-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+    .role-form { display: flex; align-items: center; gap: 10px; }
+    .role-badge { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; color: #e0f3e8; font-size: .82rem; font-weight: 650; background: #2c574a; }
+    .role-badge::before { content: ""; display: block; width: 7px; height: 7px; background: #9dd8b5; border-radius: 50%; }
+    .switch-button { color: white; background: transparent; border: 1px solid #739189; border-radius: 8px; padding: 8px 12px; font-size: .85rem; font-weight: 600; }
+    .switch-button:hover { background: #2e5549; }
+    main { max-width: 1380px; margin: 0 auto; padding: clamp(28px, 4vw, 56px) clamp(20px, 4vw, 54px) 60px; }
+    .page-heading { margin-bottom: 28px; }
+    h1, h2, p { margin-top: 0; }
+    h1 { margin-bottom: 8px; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.12; letter-spacing: -.055em; font-weight: 700; }
+    .subtitle { color: var(--muted); margin-bottom: 0; font-size: 1rem; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-items: start; }
+    .workspace.editor { grid-template-columns: minmax(0, 1fr) minmax(286px, 340px); }
+    .panel { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+    .panel-heading { padding: 23px 25px 0; }
+    h2 { margin-bottom: 6px; font-size: 1.17rem; font-weight: 680; letter-spacing: -.025em; }
+    .small-text { margin: 0; color: var(--muted); font-size: .88rem; }
+    .search-form { display: grid; grid-template-columns: minmax(138px, .8fr) minmax(130px, 1.5fr) auto; align-items: end; gap: 12px; padding: 20px 25px 25px; }
+    label { display: grid; gap: 7px; min-width: 0; color: #344c43; font-size: .8rem; font-weight: 650; }
+    input:not([type="hidden"]):not([type="checkbox"]), select { width: 100%; min-width: 0; height: 44px; background: white; border: 1px solid #c9d7d0; border-radius: 9px; padding: 10px 12px; color: var(--ink); font-size: .94rem; font-weight: 400; }
+    select { padding-right: 27px; }
+    input::placeholder { color: #7b9087; }
+    input:not([type="hidden"]):not([type="checkbox"]):hover, select:hover { border-color: #8eaa9c; }
+    .primary { height: 44px; border: 1px solid var(--accent); background: var(--accent); color: white; padding: 9px 19px; border-radius: 9px; font-size: .9rem; font-weight: 650; white-space: nowrap; transition: background .15s; }
+    .primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+    .result-head { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 16px 25px; }
+    .result-head h2 { margin: 0; font-size: .98rem; }
+    .count { background: var(--tint); color: var(--accent-dark); padding: 5px 10px; border-radius: 999px; font-size: .78rem; font-weight: 650; }
     .results { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; text-align: left; }
-    th, td { border-bottom: 1px solid #dde5e1; padding: 5px 8px; }
-    .message { padding: 8px 12px; background: #e1efea; }
-    .problem { color: #81321f; }
+    table { border-collapse: collapse; width: 100%; text-align: left; font-size: .91rem; }
+    th { background: #f4f8f5; color: var(--muted); font-size: .75rem; font-weight: 650; letter-spacing: .035em; }
+    th, td { border-top: 1px solid var(--line); padding: 13px 20px; }
+    th:first-child, td:first-child { padding-left: 25px; width: 84px; }
+    th:last-child, td:last-child { padding-right: 25px; width: 86px; }
+    td:first-child, td:last-child { color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: .84rem; white-space: nowrap; }
+    td:nth-child(2) { font-weight: 550; overflow-wrap: anywhere; }
+    tbody tr:hover { background: #f6faf7; }
+    .empty-state { padding: 31px 25px; min-height: 140px; color: var(--muted); font-size: .94rem; }
+    .empty-state strong { display: block; font-size: 1rem; color: var(--ink); margin-bottom: 5px; }
+    .empty-state p { margin: 0; }
+    .message, .problem { padding: 13px 16px; border-radius: 10px; border: 1px solid #c5ddcf; background: #eaf4ed; color: #24583f; margin: 0 0 18px; font-size: .9rem; overflow-wrap: anywhere; }
+    .problem { margin: 0 25px 25px; color: #922f38; border-color: #edc6ca; background: #fff3f3; }
+    .editor-panel .panel-heading { padding-bottom: 19px; }
+    .operation { border-top: 1px solid var(--line); }
+    summary { display: flex; align-items: center; gap: 11px; list-style: none; padding: 17px 20px; color: var(--ink); user-select: none; }
+    summary::-webkit-details-marker { display: none; }
+    summary:hover { background: #f6f9f7; }
+    .operation-icon { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 9px; background: var(--tint); color: var(--accent); font-size: 1.15rem; font-weight: 650; flex: 0 0 auto; }
+    .operation-name { display: block; font-size: .91rem; font-weight: 650; }
+    .operation-desc { display: block; color: var(--muted); font-size: .75rem; font-weight: 400; }
+    .chevron { margin-left: auto; width: 8px; height: 8px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); transition: transform .18s; flex: 0 0 auto; }
+    details[open] .chevron { transform: rotate(225deg); }
+    details[open] summary { background: #f6f9f7; }
+    .operation-form { padding: 15px 20px 21px; display: grid; gap: 13px; }
+    .operation-form .primary { width: 100%; margin-top: 2px; }
+    .confirm { display: flex; align-items: start; gap: 8px; color: var(--danger); font-weight: 550; }
+    input[type="checkbox"] { accent-color: var(--danger); width: 16px; height: 16px; margin: 2px 0 0; flex: 0 0 auto; }
+    .delete .operation-icon { background: #fdf0f0; color: var(--danger); }
+    .delete .primary { background: var(--danger); border-color: var(--danger); }
+    .delete .primary:hover { background: #7d2029; border-color: #7d2029; }
+    @media (max-width: 1000px) { .workspace.editor { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 650px) {
+      .search-form { grid-template-columns: 1fr; }
+      .search-form .primary { width: 100%; }
+      .panel-heading { padding-left: 18px; padding-right: 18px; }
+      .search-form, .result-head, .empty-state { padding-left: 18px; padding-right: 18px; }
+      .problem { margin-left: 18px; margin-right: 18px; }
+      th, td { padding: 12px 10px; }
+      th:first-child, td:first-child { padding-left: 16px; width: 54px; }
+      th:last-child, td:last-child { padding-right: 16px; width: 64px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
   </style>
 </head>
 <body>
-<main>
-  <header>
-    <h1>Publication Listing</h1>
-    <form method="post" action="{{ url_for('select_role') }}">
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 4h5q4 0 4 3 0-3 4-3h5v15h-5q-4 0-4 2-1-2-4-2H3zM12 7v14"/></svg></span>
+      Publication Listing
+    </div>
+    <form class="role-form" method="post" action="{{ url_for('select_role') }}">
       <input type="hidden" name="token" value="{{ session.token }}">
-      <strong>{{ role|capitalize }}</strong>
-      <button name="role" value="switch">Switch role</button>
+      <span class="role-badge">{{ role|capitalize }}</span>
+      <button class="switch-button" name="role" value="switch">Switch role</button>
     </form>
-  </header>
+  </div>
+</header>
+<main>
+  <div class="page-heading">
+    <h1>Publication catalog</h1>
+    <p class="subtitle">{% if role == 'editor' %}Search and manage the research publications in the catalog.{% else %}Explore research publications by keyword, author or institution.{% endif %}</p>
+  </div>
   {% for message in get_flashed_messages() %}
     <p class="message" role="status">{{ message }}</p>
   {% endfor %}
-  <section>
-    <h2>Find publications</h2>
-    <form method="get" action="{{ url_for('home') }}">
-      <label>Search by
-        <select name="kind">
-          {% for key, label in [('keyword', 'Keyword'), ('author', 'Author ID'), ('institution', 'Institution ID')] %}
-            <option value="{{ key }}" {% if key == kind %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>Search value <input name="term" value="{{ term }}" required></label>
-      <button>Search</button>
-    </form>
-    {% if problem %}
-      <p class="problem" role="alert">{{ problem }}</p>
-    {% elif empty_catalog %}
-      <p role="status">The publication table is empty. Open <strong>ORNEK_VERI.sql</strong> in MySQL Workbench, run the file and refresh this page.</p>
-    {% elif rows %}
-      <p role="status">{{ rows|length }} publication{{ 's' if rows|length != 1 }} found.</p>
-      <div class="results">
-        <table>
-          <thead><tr><th>ID</th><th>Title</th><th>Year</th></tr></thead>
-          <tbody>
-          {% for id, title, year in rows %}
-            <tr><td>{{ id }}</td><td>{{ title }}</td><td>{{ year }}</td></tr>
-          {% endfor %}
-          </tbody>
-        </table>
+  <div class="workspace {{ role }}">
+    <section class="panel" aria-labelledby="search-heading">
+      <div class="panel-heading">
+        <h2 id="search-heading">Find publications</h2>
+        <p class="small-text">Choose a search field and enter a keyword or ID.</p>
       </div>
-    {% elif term %}
-      <p role="status">No publications match your search.</p>
-    {% endif %}
-  </section>
-  {% if role == 'editor' %}
-  {% for action in ['add', 'update', 'delete'] %}
-    <details>
-      <summary>{{ action|capitalize }} publication</summary>
-      <form method="post" action="{{ url_for('change', action=action) }}">
-        <input type="hidden" name="token" value="{{ session.token }}">
-        {% if action in ['update', 'delete'] %}
-          <label>Publication ID <input type="number" name="id" min="1" required></label>
-        {% endif %}
-        {% if action in ['add', 'update'] %}
-          <label>Title <input name="title" maxlength="255" required></label>
-          <label>Year <input type="number" name="year" min="1" max="9999" required></label>
-        {% endif %}
-        {% if action == 'add' %}
-          <label>Type
-            <select name="type">
-              <option value="book">Book</option>
-              <option value="journal_article">Journal article</option>
-            </select>
-          </label>
-          <label>Venue ID <input type="number" name="venue" min="1" required></label>
-          <label>First author ID <input type="number" name="author" min="1" required></label>
-        {% endif %}
-        {% if action == 'delete' %}
-          <label><span><input type="checkbox" required> Confirm deletion</span></label>
-        {% endif %}
-        <button>{{ action|capitalize }}</button>
+      <form class="search-form" method="get" action="{{ url_for('home') }}">
+        <label>Search by
+          <select name="kind">
+            {% for key, label in [('keyword', 'Keyword'), ('author', 'Author ID'), ('institution', 'Institution ID')] %}
+              <option value="{{ key }}" {% if key == kind %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Search value
+          <input name="term" value="{{ term }}" placeholder="Enter a keyword or ID" required>
+        </label>
+        <button class="primary" type="submit">Search</button>
       </form>
-    </details>
-  {% endfor %}
-  {% endif %}
+      {% if problem %}
+        <p class="problem" role="alert">{{ problem }}</p>
+      {% else %}
+        <div class="result-head">
+          <h2>Search results</h2>
+          {% if term and not empty_catalog %}
+            <span class="count" role="status">{{ rows|length }} publication{{ 's' if rows|length != 1 }}</span>
+          {% endif %}
+        </div>
+        {% if empty_catalog %}
+          <div class="empty-state" role="status">
+            <strong>The publication catalog is empty.</strong>
+            <p>Open <b>ORNEK_VERI.sql</b> in MySQL Workbench, run the file and refresh this page.</p>
+          </div>
+        {% elif rows %}
+          <div class="results">
+            <table>
+              <thead><tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Year</th></tr></thead>
+              <tbody>
+              {% for id, title, year in rows %}
+                <tr><td>{{ id }}</td><td>{{ title }}</td><td>{{ year }}</td></tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% elif term %}
+          <div class="empty-state" role="status">
+            <strong>No publications found.</strong>
+            <p>Try a different keyword or ID.</p>
+          </div>
+        {% else %}
+          <div class="empty-state" role="status">
+            <strong>Start a search</strong>
+            <p>Enter a search value to view matching publications.</p>
+          </div>
+        {% endif %}
+      {% endif %}
+    </section>
+    {% if role == 'editor' %}
+      <aside class="panel editor-panel" aria-labelledby="editor-heading">
+        <div class="panel-heading">
+          <h2 id="editor-heading">Manage publications</h2>
+          <p class="small-text">Add, edit or remove catalog records.</p>
+        </div>
+        {% for action, symbol, description in [('add', '+', 'Create a new record'), ('update', '↗', 'Edit a title or year'), ('delete', '−', 'Remove a record')] %}
+          <details class="operation {{ action }}">
+            <summary>
+              <span class="operation-icon" aria-hidden="true">{{ symbol }}</span>
+              <span>
+                <span class="operation-name">{{ action|capitalize }} publication</span>
+                <span class="operation-desc">{{ description }}</span>
+              </span>
+              <span class="chevron" aria-hidden="true"></span>
+            </summary>
+            <form class="operation-form" method="post" action="{{ url_for('change', action=action) }}">
+              <input type="hidden" name="token" value="{{ session.token }}">
+              {% if action in ['update', 'delete'] %}
+                <label>Publication ID <input type="number" name="id" min="1" placeholder="e.g. 42" required></label>
+              {% endif %}
+              {% if action in ['add', 'update'] %}
+                <label>Title <input name="title" maxlength="255" placeholder="Publication title" required></label>
+                <label>Year <input type="number" name="year" min="1" max="9999" placeholder="e.g. 2026" required></label>
+              {% endif %}
+              {% if action == 'add' %}
+                <label>Type
+                  <select name="type">
+                    <option value="book">Book</option>
+                    <option value="journal_article">Journal article</option>
+                  </select>
+                </label>
+                <label>Venue ID <input type="number" name="venue" min="1" required></label>
+                <label>First author ID <input type="number" name="author" min="1" required></label>
+              {% endif %}
+              {% if action == 'delete' %}
+                <label class="confirm"><input type="checkbox" required><span>Confirm deletion of this publication</span></label>
+              {% endif %}
+              <button class="primary" type="submit">{{ action|capitalize }} publication</button>
+            </form>
+          </details>
+        {% endfor %}
+      </aside>
+    {% endif %}
+  </div>
 </main>
 </body>
 </html>
