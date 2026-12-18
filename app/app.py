@@ -1,3 +1,4 @@
+import json
 import os
 import secrets
 import unicodedata
@@ -35,6 +36,15 @@ SEARCH = {
         WHERE institution_id = %s ORDER BY publication_id
     """,
 }
+
+# Every publication has an author, even when it has no keywords. DISTINCT
+# collapses coauthors. INSTR treats % and _ as literal search characters.
+TITLE_SEARCH = """
+    SELECT DISTINCT publication_id, title, publication_year
+    FROM v_publications_by_author
+    WHERE INSTR(LOWER(title), LOWER(%s)) > 0
+    ORDER BY publication_id
+"""
 
 # Only suggest entries that have publications visible through the role's views.
 CHOICES = {
@@ -111,9 +121,11 @@ def connect(role):
 
 
 def database_message(error, operation=None):
+    if error.errno == 1062 and operation == "add":
+        return "Each author can appear only once. The publication was not saved."
     if error.errno in (1142, 1143, 1370):
         action = {
-            "keyword": "search by keyword",
+            "keyword": "search by keyword or title",
             "author": "search by author",
             "institution": "search by institution",
             "catalog": "check whether the catalog is empty",
@@ -193,9 +205,13 @@ def home():
         abort(400)
     term = request.args.get("term", "SQL" if kind == "keyword" else "").strip()
     rows = []
+    title_rows = []
+    selected = None
     empty_catalog = False
     problem = ""
     choices = {}
+    authors = []
+    author_error = ""
     alternatives = []
     guessed = False
     operation = kind
@@ -204,23 +220,55 @@ def home():
             choices = search_choices(cur, kind)
             if term:
                 selected, alternatives, guessed = resolve_search(kind, term, choices)
-                if selected is not None:
+                if kind == "keyword":
+                    # A partial keyword may expand to a longer label. Search titles
+                    # with the original input, even if several keywords match.
+                    if not alternatives:
+                        cur.execute(SEARCH[kind], (selected or term,))
+                        rows = cur.fetchall()
+                    matched_publication_ids = {row[0] for row in rows}
+                    cur.execute(TITLE_SEARCH, (term,))
+                    title_rows = [row for row in cur.fetchall() if row[0] not in matched_publication_ids]
+                elif selected is not None:
                     term = selected
-                # Keep unmatched keyword input bound as a literal SQL parameter.
-                if selected is not None or (kind == "keyword" and not alternatives):
-                    value = choices.get(term, term)
-                    cur.execute(SEARCH[kind], (value,))
+                    cur.execute(SEARCH[kind], (choices[selected],))
                     rows = cur.fetchall()
                 # Only the editor has direct access to publication IDs.
-                if not rows and not choices and role == "editor":
+                if not rows and not title_rows and not choices and role == "editor":
                     operation = "catalog"
                     cur.execute("SELECT publication_id FROM publication LIMIT 1")
                     empty_catalog = cur.fetchone() is None
+            if role == "editor":
+                try:
+                    cur.execute("SELECT author_id, full_name FROM author ORDER BY full_name, author_id")
+                    authors = cur.fetchall()
+                except mysql.Error as error:
+                    if error.errno in (1142, 1143):
+                        author_error = "The editor needs permission to list authors. Apply the multi-author SQL update."
+                    else:
+                        author_error = database_message(error)
     except mysql.Error as error:
         problem = database_message(error, operation)
     return render_template("index.html", role=role, kind=kind, term=term, rows=rows,
+                           title_rows=title_rows, selected=selected,
+                           authors=authors, author_error=author_error,
                            choices=list(choices), alternatives=alternatives, guessed=guessed,
                            empty_catalog=empty_catalog, problem=problem)
+
+
+def publication_authors(form):
+    # Keep the order of the repeated form fields, including invalid entries for validation.
+    values = form.getlist("author")
+    if not values:
+        raise ValueError("Choose at least one author.")
+    if any(not value.isdecimal() or len(value) > 10 for value in values):
+        raise ValueError("Choose a valid author for each position.")
+    ids = [int(value) for value in values]
+    if any(not 1 <= key <= 2147483647 for key in ids):
+        raise ValueError("Choose a valid author for each position.")
+    if len(set(ids)) != len(ids):
+        raise ValueError("Each author can appear only once.")
+    return ids
 
 
 @app.post("/change/<action>")
@@ -243,17 +291,18 @@ def change(action):
             year = form.get("year", type=int)
             if not title or len(title) > 255 or year is None or not 1 <= year <= 9999:
                 raise ValueError("Enter a title and a year between 1 and 9999.")
+        if action == "add":
+            venue_id = form.get("venue", type=int)
+            if venue_id is None or venue_id < 1:
+                raise ValueError("Enter a valid venue ID.")
+            author_ids = publication_authors(form)
         with closing(connect("editor")) as conn, closing(conn.cursor()) as cur:
             if action == "add":
-                venue_id = form.get("venue", type=int)
-                author_id = form.get("author", type=int)
-                if venue_id is None or author_id is None:
-                    raise ValueError("Enter numeric venue and author IDs.")
-                # The procedure commits the publication, subtype and author together.
                 result = cur.callproc("sp_add_publication", (
-                    title, year, venue_id, form.get("type", ""), author_id, 0
+                    title, year, venue_id, form.get("type", ""), json.dumps(author_ids), 0
                 ))
                 flash(f"Created publication {result[-1]}.")
+                return redirect(url_for("home", kind="author", term=author_ids[0]))
             elif action == "update":
                 cur.execute(
                     "UPDATE publication SET title = %s, publication_year = %s "

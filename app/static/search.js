@@ -3,7 +3,7 @@
   const { kind, term } = form.elements;
   const list = document.getElementById("suggestions");
   const choices = JSON.parse(document.getElementById("search-data").textContent);
-  const examples = { keyword: "SQL or routing", author: "Ada Yilmaz", institution: "Cedar Valley University" };
+  const examples = { keyword: "SQL or Computer Networks", author: "Ada Yilmaz", institution: "Cedar Valley University" };
   let active = -1;
 
   function normalize(text) {

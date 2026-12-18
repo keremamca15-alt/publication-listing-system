@@ -72,6 +72,7 @@
     .count { background: var(--tint); color: var(--accent-dark); padding: 5px 10px; border-radius: 999px; font-size: .78rem; font-weight: 650; }
     .results { overflow-x: auto; }
     table { border-collapse: collapse; width: 100%; text-align: left; font-size: .91rem; }
+    caption { text-align: left; padding: 12px 20px; color: var(--accent-dark); font-weight: 650; overflow-wrap: anywhere; }
     th { background: #f4f8f5; color: var(--muted); font-size: .75rem; font-weight: 650; letter-spacing: .035em; }
     th, td { border-top: 1px solid var(--line); padding: 13px 20px; }
     th:first-child, td:first-child { padding-left: 25px; width: 84px; }
@@ -98,6 +99,20 @@
     details[open] summary { background: #f6f9f7; }
     .operation-form { padding: 15px 20px 21px; display: grid; gap: 13px; }
     .operation-form .primary { width: 100%; margin-top: 2px; }
+    .authors { min-width: 0; padding: 0; margin: 0; border: 0; }
+    .authors legend { padding: 0; color: #344c43; font-size: .8rem; font-weight: 650; }
+    .authors .small-text { font-size: .8rem; margin: 3px 0 8px; }
+    .author-list { display: grid; gap: 10px; }
+    .author-row { display: grid; min-width: 0; gap: 5px; }
+    .author-tools { display: flex; align-items: center; gap: 5px; }
+    .author-row:only-child .author-tools { display: none; }
+    .author-position { margin-right: auto; font-size: .8rem; color: var(--muted); font-weight: 600; }
+    .authors button { color: var(--accent-dark); background: white; border: 1px solid #c9d7d0; border-radius: 7px; font-size: .8rem; font-weight: 600; min-height: 30px; padding: 3px 9px; }
+    .authors button:enabled:hover { background: var(--tint); border-color: var(--accent); }
+    .authors button:disabled { opacity: .46; cursor: default; }
+    .authors [data-action="remove"] { color: var(--danger); }
+    .authors .add-author { margin-top: 9px; width: 100%; min-height: 36px; border-style: dashed; }
+    .authors .error { color: var(--danger); margin: 5px 0; font-size: .86rem; }
     .confirm { display: flex; align-items: start; gap: 8px; color: var(--danger); font-weight: 550; }
     input[type="checkbox"] { accent-color: var(--danger); width: 16px; height: 16px; margin: 2px 0 0; flex: 0 0 auto; }
     .delete .operation-icon { background: #fdf0f0; color: var(--danger); }
@@ -134,7 +149,7 @@
 <main>
   <div class="page-heading">
     <h1>Publication catalog</h1>
-    <p class="subtitle">{% if role == 'editor' %}Search and manage the research publications in the catalog.{% else %}Explore research publications by keyword, author or institution.{% endif %}</p>
+    <p class="subtitle">{% if role == 'editor' %}Search and manage the research publications in the catalog.{% else %}Explore research publications by keyword, title, author or institution.{% endif %}</p>
   </div>
   {% for category, message in get_flashed_messages(with_categories=true) %}
     {% if category == 'error' %}
@@ -147,19 +162,19 @@
     <section class="panel search-panel" aria-labelledby="search-heading">
       <div class="panel-heading">
         <h2 id="search-heading">Find publications</h2>
-        <p class="small-text" id="search-help">Type part of a keyword, author name or institution. Choose a suggestion or press Search.</p>
+        <p class="small-text" id="search-help">Choose a suggestion or press Search. To find a title, enter any part of it and press Search.</p>
       </div>
       <form class="search-form" method="get" action="{{ url_for('home') }}">
         <label>Search by
           <select name="kind">
-            {% for key, label in [('keyword', 'Keyword'), ('author', 'Author'), ('institution', 'Institution')] %}
+            {% for key, label in [('keyword', 'Keyword or title'), ('author', 'Author'), ('institution', 'Institution')] %}
               <option value="{{ key }}" data-url="{{ url_for('suggestions', kind=key) }}" {% if key == kind %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
         </label>
         <div class="search-field">
           <label>Search value
-            <input name="term" value="{{ term }}" placeholder="Enter a keyword or name" required
+            <input name="term" value="{{ term }}" placeholder="Enter a keyword, title or name" required
                    type="search" autocomplete="off" role="combobox" aria-autocomplete="list"
                    aria-controls="suggestions" aria-expanded="false" aria-describedby="search-help">
           </label>
@@ -172,45 +187,51 @@
       {% else %}
         <div class="result-head">
           <h2>Search results</h2>
-          {% if term and not empty_catalog and (rows or not alternatives) %}
-            <span class="count" role="status">{{ rows|length }} publication{{ 's' if rows|length != 1 }}</span>
+          {% set total = rows|length + title_rows|length %}
+          {% if term and not empty_catalog and (total or not alternatives) %}
+            <span class="count" role="status">{{ total }} publication{{ 's' if total != 1 }}</span>
           {% endif %}
         </div>
         {% if empty_catalog %}
           <div class="empty-state" role="status">
             <strong>The publication catalog is empty.</strong>
           </div>
-        {% elif rows %}
-          <div class="results">
-            <table>
-              <thead><tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Year</th></tr></thead>
-              <tbody>
-              {% for id, title, year in rows %}
-                <tr><td>{{ id }}</td><td>{{ title }}</td><td>{{ year }}</td></tr>
-              {% endfor %}
-              </tbody>
-            </table>
-          </div>
         {% elif alternatives %}
           <div class="empty-state">
-            <strong>{{ 'Did you mean?' if guessed else 'Choose a match' }}</strong>
+            <strong>{{ 'Did you mean?' if guessed else ('Choose a keyword' if kind == 'keyword' else 'Choose a match') }}</strong>
             <div class="alternatives">
               {% for name in alternatives %}
                 <a href="{{ url_for('home', kind=kind, term=name) }}">{{ name }}</a>
               {% endfor %}
             </div>
           </div>
-        {% elif term %}
-          <div class="empty-state" role="status">
-            <strong>No publications found.</strong>
-            <p>Try a shorter keyword or name.</p>
-          </div>
-        {% else %}
+        {% elif not term %}
           <div class="empty-state" role="status">
             <strong>Start a search</strong>
             <p>Enter a search value to view matching publications.</p>
           </div>
+        {% elif not total %}
+          <div class="empty-state" role="status">
+            <strong>No publications found.</strong>
+            <p>Try a shorter search term.</p>
+          </div>
         {% endif %}
+        {% set title_label = 'Additional title matches for' if rows else 'Title matches for' %}
+        {% for group, label, value in [(rows, 'Assigned keyword', selected or term), (title_rows, title_label, term)] if group %}
+          <div class="results">
+            <table>
+              {% if kind == 'keyword' %}
+                <caption>{{ label }} “{{ value }}” ({{ group|length }})</caption>
+              {% endif %}
+              <thead><tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Year</th></tr></thead>
+              <tbody>
+              {% for id, title, year in group %}
+                <tr><td>{{ id }}</td><td>{{ title }}</td><td>{{ year }}</td></tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endfor %}
       {% endif %}
     </section>
     {% if role == 'editor' %}
@@ -246,12 +267,36 @@
                   </select>
                 </label>
                 <label>Venue ID <input type="number" name="venue" min="1" required></label>
-                <label>First author ID <input type="number" name="author" min="1" required></label>
+                <fieldset class="authors">
+                  <legend>Authors</legend>
+                  {% if authors %}
+                    <p class="small-text">Choose authors in publication order.</p>
+                    <div class="author-list">
+                      <div class="author-row">
+                        <div class="author-tools">
+                          <span class="author-position">Author 1</span>
+                          <button type="button" data-action="up" title="Move up">↑</button>
+                          <button type="button" data-action="down" title="Move down">↓</button>
+                          <button type="button" data-action="remove">Remove</button>
+                        </div>
+                        <select name="author" aria-label="Author 1" required>
+                          <option value="">Choose an author</option>
+                          {% for author_id, name in authors %}
+                            <option value="{{ author_id }}">{{ name }} · {{ author_id }}</option>
+                          {% endfor %}
+                        </select>
+                      </div>
+                    </div>
+                    <button type="button" class="add-author" hidden>+ Add author</button>
+                  {% else %}
+                    <p class="error">{{ author_error or problem or 'No authors are registered yet.' }}</p>
+                  {% endif %}
+                </fieldset>
               {% endif %}
               {% if action == 'delete' %}
                 <label class="confirm"><input type="checkbox" name="confirm" value="yes" required><span>Confirm deletion of this publication</span></label>
               {% endif %}
-              <button class="primary" type="submit">{{ action|capitalize }} publication</button>
+              <button class="primary" type="submit" {% if action == 'add' and not authors %}disabled{% endif %}>{{ action|capitalize }} publication</button>
             </form>
           </details>
         {% endfor %}
@@ -261,5 +306,6 @@
 </main>
 <script id="search-data" type="application/json">{{ {kind: choices}|tojson }}</script>
 <script src="{{ url_for('static', filename='search.js') }}"></script>
+{% if authors %}<script src="{{ url_for('static', filename='authors.js') }}"></script>{% endif %}
 </body>
 </html>
