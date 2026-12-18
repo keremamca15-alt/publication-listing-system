@@ -9,8 +9,9 @@ GRANT SELECT ON v_publication_changes TO 'pls_reader', 'pls_editor';
 GRANT EXECUTE ON FUNCTION fn_author_count TO 'pls_reader', 'pls_editor';
 
 GRANT EXECUTE ON PROCEDURE sp_add_publication TO 'pls_editor';
--- An editor can also select authors who have no publications yet.
 GRANT SELECT (author_id, full_name) ON author TO 'pls_editor';
+GRANT SELECT (keyword_id, keyword_text) ON keyword TO 'pls_editor';
+GRANT SELECT (venue_id, venue_name) ON venue TO 'pls_editor';
 
 GRANT SELECT (publication_id) ON publication TO 'pls_editor';
 GRANT UPDATE (title, publication_year) ON publication TO 'pls_editor';

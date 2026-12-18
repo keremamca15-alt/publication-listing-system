@@ -3,7 +3,7 @@
     id: "Please enter a publication ID.",
     title: "Please enter a publication title.",
     year: "Please enter a year between 1 and 9999.",
-    venue: "Please enter a venue ID.",
+    venue: "Please select a venue.",
     author: "Please select an author.",
     confirm: "Please confirm that you want to delete this publication.",
     term: "Please enter a keyword, title or name."

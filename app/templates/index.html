@@ -100,9 +100,9 @@
     details[open] summary { background: #f6f9f7; }
     .operation-form { padding: 15px 20px 21px; display: grid; gap: 13px; }
     .operation-form .primary { width: 100%; margin-top: 2px; }
-    .authors { min-width: 0; padding: 0; margin: 0; border: 0; }
-    .authors legend { padding: 0; color: #344c43; font-size: .8rem; font-weight: 650; }
-    .authors .small-text { font-size: .8rem; margin: 3px 0 8px; }
+    .operation-form fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+    .operation-form legend { padding: 0; color: #344c43; font-size: .8rem; font-weight: 650; }
+    .operation-form fieldset .small-text { font-size: .8rem; margin: 3px 0 8px; }
     .author-list { display: grid; gap: 10px; }
     .author-row { display: grid; min-width: 0; gap: 5px; }
     .author-tools { display: flex; align-items: center; gap: 5px; }
@@ -113,7 +113,13 @@
     .authors button:disabled { opacity: .46; cursor: default; }
     .authors [data-action="remove"] { color: var(--danger); }
     .authors .add-author { margin-top: 9px; width: 100%; min-height: 36px; border-style: dashed; }
-    .authors .error { color: var(--danger); margin: 5px 0; font-size: .86rem; }
+    .operation-form .error { color: var(--danger); margin: 5px 0; font-size: .86rem; }
+    .keyword-list { margin-top: 7px; max-height: 184px; overflow-y: auto; border: 1px solid #c9d7d0; border-radius: 9px; }
+    .keyword-list label { display: flex; align-items: center; gap: 10px; padding: 8px 11px; font-size: .87rem; font-weight: 400; cursor: pointer; overflow-wrap: anywhere; }
+    .keyword-list label:hover { background: var(--canvas); }
+    .keyword-list label:has(:checked) { background: var(--tint); color: var(--accent-dark); font-weight: 600; }
+    .keyword-list input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
+    .operation-form .primary:disabled { opacity: .5; cursor: default; }
     .confirm { display: flex; align-items: start; gap: 8px; color: var(--danger); font-weight: 550; }
     input[type="checkbox"] { accent-color: var(--danger); width: 16px; height: 16px; margin: 2px 0 0; flex: 0 0 auto; }
     .delete .operation-icon { background: #fdf0f0; color: var(--danger); }
@@ -266,7 +272,17 @@
                     <option value="journal_article">Journal article</option>
                   </select>
                 </label>
-                <label>Venue ID <input type="number" name="venue" min="1" required></label>
+                <label>Venue
+                  <select name="venue" required {% if not venues %}disabled{% endif %}>
+                    <option value="">Choose a venue</option>
+                    {% for venue_id, name in venues %}
+                      <option value="{{ venue_id }}">{{ name }}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+                {% if not venues %}
+                  <p class="error" role="alert">{{ venue_error or problem or 'No venues are registered yet.' }}</p>
+                {% endif %}
                 <fieldset class="authors">
                   <legend>Authors</legend>
                   {% if authors %}
@@ -292,11 +308,25 @@
                     <p class="error">{{ author_error or problem or 'No authors are registered yet.' }}</p>
                   {% endif %}
                 </fieldset>
+                <fieldset>
+                  <legend>Keywords <span class="small-text">(optional)</span></legend>
+                  {% if keyword_error %}
+                    <p class="error" role="alert">{{ keyword_error }}</p>
+                  {% elif keywords %}
+                    <div class="keyword-list">
+                      {% for keyword_id, text in keywords %}
+                        <label><input type="checkbox" name="keyword" value="{{ keyword_id }}">{{ text }}</label>
+                      {% endfor %}
+                    </div>
+                  {% else %}
+                    <p class="small-text">No keywords are available.</p>
+                  {% endif %}
+                </fieldset>
               {% endif %}
               {% if action == 'delete' %}
                 <label class="confirm"><input type="checkbox" name="confirm" value="yes" required><span>Confirm deletion of this publication</span></label>
               {% endif %}
-              <button class="primary" type="submit" {% if action == 'add' and not authors %}disabled{% endif %}>{{ action|capitalize }} publication</button>
+              <button class="primary" type="submit" {% if action == 'add' and (not venues or not authors or keyword_error) %}disabled{% endif %}>{{ action|capitalize }} publication</button>
             </form>
           </details>
         {% endfor %}

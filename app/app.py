@@ -120,13 +120,17 @@ def connect(role):
 
 def database_message(error, operation=None):
     if error.errno == 1062 and operation == "add":
-        return "Each author can appear only once. The publication was not saved."
+        return "Each author and keyword can appear only once. The publication was not saved."
+    if error.errno == 1318 and operation == "add":
+        return "The database needs the updated publication procedure with keyword support."
     if error.errno in (1142, 1143, 1370):
         action = {
             "keyword": "search by keyword or title",
             "author": "search by author",
             "institution": "search by institution",
             "catalog": "check whether the catalog is empty",
+            "list_keywords": "list available keywords",
+            "list_venues": "list available venues",
             "add": "add publications",
             "update": "update publications",
             "delete": "delete publications",
@@ -153,7 +157,7 @@ def database_message(error, operation=None):
     if error.errno in (2002, 2003):
         return "Start the local MySQL server and try again."
     if error.errno == 1452:
-        return "The author or venue ID does not exist. The publication was not saved."
+        return "An author, venue or keyword does not exist. The publication was not saved."
     if error.errno in (-1, 1644):
         return error.msg  # Message from setup, a project procedure or a trigger.
     return f"MySQL error {error.errno}: {error.msg}"
@@ -210,6 +214,10 @@ def home():
     choices = {}
     authors = []
     author_error = ""
+    keywords = []
+    keyword_error = ""
+    venues = []
+    venue_error = ""
     alternatives = []
     guessed = False
     operation = kind
@@ -242,30 +250,48 @@ def home():
                     authors = cur.fetchall()
                 except mysql.Error as error:
                     if error.errno in (1142, 1143):
-                        author_error = "The editor needs permission to list authors. Apply the multi-author SQL update."
+                        author_error = "The editor needs permission to list authors."
                     else:
                         author_error = database_message(error)
+                try:
+                    # The search view omits keywords that have no publications yet.
+                    cur.execute("SELECT keyword_id, keyword_text FROM keyword ORDER BY keyword_text")
+                    keywords = cur.fetchall()
+                except mysql.Error as error:
+                    keyword_error = database_message(error, "list_keywords")
+                try:
+                    cur.execute("SELECT venue_id, venue_name FROM venue ORDER BY venue_name, venue_id")
+                    records = cur.fetchall()
+                    counts = Counter(search_key(name) for _, name in records)
+                    venues = [
+                        (key, f"{name} (ID {key})" if counts[search_key(name)] > 1 else name)
+                        for key, name in records
+                    ]
+                except mysql.Error as error:
+                    venue_error = database_message(error, "list_venues")
     except mysql.Error as error:
         problem = database_message(error, operation)
     return render_template("index.html", role=role, kind=kind, term=term, rows=rows,
                            title_rows=title_rows, selected=selected,
                            authors=authors, author_error=author_error,
+                           keywords=keywords, keyword_error=keyword_error,
+                           venues=venues, venue_error=venue_error,
                            choices=list(choices), alternatives=alternatives, guessed=guessed,
                            empty_catalog=empty_catalog, problem=problem)
 
 
-def publication_authors(form):
-    # Keep the order of the repeated form fields, including invalid entries for validation.
-    values = form.getlist("author")
-    if not values:
+def selected_ids(form, field):
+    # Read all values before converting so invalid IDs cannot silently disappear.
+    values = form.getlist(field)
+    if field == "author" and not values:
         raise ValueError("Choose at least one author.")
-    if any(not value.isdecimal() or len(value) > 10 for value in values):
-        raise ValueError("Choose a valid author for each position.")
-    ids = [int(value) for value in values]
-    if any(not 1 <= key <= 2147483647 for key in ids):
-        raise ValueError("Choose a valid author for each position.")
+    ids = []
+    for value in values:
+        if not value.isdecimal() or len(value) > 10 or not 1 <= int(value) <= 2147483647:
+            raise ValueError(f"Invalid {field} ID.")
+        ids.append(int(value))
     if len(set(ids)) != len(ids):
-        raise ValueError("Each author can appear only once.")
+        raise ValueError(f"Each {field} can appear only once.")
     return ids
 
 
@@ -323,13 +349,15 @@ def change(action):
                 raise ValueError("Enter a new title, a new year, or both.")
         if action == "add":
             venue_id = form.get("venue", type=int)
-            if venue_id is None or venue_id < 1:
-                raise ValueError("Enter a valid venue ID.")
-            author_ids = publication_authors(form)
+            if venue_id is None or not 1 <= venue_id <= 2147483647:
+                raise ValueError("Please select a valid venue.")
+            author_ids = selected_ids(form, "author")
+            keyword_ids = selected_ids(form, "keyword")
         with closing(connect("editor")) as conn, closing(conn.cursor()) as cur:
             if action == "add":
                 result = cur.callproc("sp_add_publication", (
-                    title, year, venue_id, form.get("type", ""), json.dumps(author_ids), 0
+                    title, year, venue_id, form.get("type", ""),
+                    json.dumps(author_ids), json.dumps(keyword_ids), 0
                 ))
                 flash(f"Created publication {result[-1]}.")
                 return redirect(url_for("home", kind="author", term=author_ids[0]))
