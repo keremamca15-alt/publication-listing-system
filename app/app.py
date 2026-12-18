@@ -112,8 +112,11 @@ def connect(role):
     options = {}
     if os.getenv("PLS_DB_SOCKET"):
         options["unix_socket"] = os.environ["PLS_DB_SOCKET"]
+    elif os.getenv("PLS_DB_PORT"):
+        options["port"] = int(os.environ["PLS_DB_PORT"])
     return mysql.connect(
-        host="localhost", database="PublicationListingSystem", user=user,
+        host="127.0.0.1" if "port" in options else "localhost",
+        database="PublicationListingSystem", user=user,
         password=password, autocommit=True, connection_timeout=5, **options,
     )
 
@@ -377,7 +380,7 @@ def start_local():
     # Bind the port before opening the browser so the first page is ready.
     with make_server("127.0.0.1", 2230, app) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
-        print(f"Publication Listing: {url}\nKapatmak icin Ctrl+C.", flush=True)
+        print(f"Publication Listing: {url}\nPress Ctrl+C to stop.", flush=True)
         webbrowser.open(url)
         server.serve_forever()
 
