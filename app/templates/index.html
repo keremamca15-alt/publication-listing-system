@@ -50,6 +50,16 @@
     h2 { margin-bottom: 6px; font-size: 1.17rem; font-weight: 680; letter-spacing: -.025em; }
     .small-text { margin: 0; color: var(--muted); font-size: .88rem; }
     .search-form { display: grid; grid-template-columns: minmax(138px, .8fr) minmax(130px, 1.5fr) auto; align-items: end; gap: 12px; padding: 20px 25px 25px; }
+    .search-panel { overflow: visible; }
+    .results { border-radius: 0 0 var(--radius) var(--radius); }
+    .search-field { position: relative; min-width: 0; }
+    .suggestions { position: absolute; top: calc(100% + 5px); z-index: 2; width: 100%; max-height: min(255px, 40vh); overflow-y: auto; margin: 0; padding: 5px; list-style: none; background: white; border: 1px solid #bfcfc7; border-radius: 10px; box-shadow: 0 8px 24px #173e3526; }
+    .suggestions li { padding: 9px 11px; font-size: .92rem; border-radius: 6px; cursor: pointer; overflow-wrap: anywhere; }
+    .suggestions li:hover, .suggestions [aria-selected="true"] { background: var(--tint); color: var(--accent-dark); }
+    .suggestions [aria-selected="true"] { box-shadow: inset 3px 0 var(--accent); }
+    .alternatives { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .alternatives a { padding: 6px 12px; border-radius: 8px; border: 1px solid #c5ddcf; background: var(--tint); text-decoration: none; overflow-wrap: anywhere; }
+    .alternatives a:hover { border-color: var(--accent); }
     label { display: grid; gap: 7px; min-width: 0; color: #344c43; font-size: .8rem; font-weight: 650; }
     input:not([type="hidden"]):not([type="checkbox"]), select { width: 100%; min-width: 0; height: 44px; background: white; border: 1px solid #c9d7d0; border-radius: 9px; padding: 10px 12px; color: var(--ink); font-size: .94rem; font-weight: 400; }
     select { padding-right: 27px; }
@@ -134,22 +144,27 @@
     {% endif %}
   {% endfor %}
   <div class="workspace {{ role }}">
-    <section class="panel" aria-labelledby="search-heading">
+    <section class="panel search-panel" aria-labelledby="search-heading">
       <div class="panel-heading">
         <h2 id="search-heading">Find publications</h2>
-        <p class="small-text">Enter an exact keyword (e.g. SQL, routing or sensor data) or an author or institution ID.</p>
+        <p class="small-text" id="search-help">Type part of a keyword, author name or institution. Choose a suggestion or press Search.</p>
       </div>
       <form class="search-form" method="get" action="{{ url_for('home') }}">
         <label>Search by
           <select name="kind">
-            {% for key, label in [('keyword', 'Keyword'), ('author', 'Author ID'), ('institution', 'Institution ID')] %}
-              <option value="{{ key }}" {% if key == kind %}selected{% endif %}>{{ label }}</option>
+            {% for key, label in [('keyword', 'Keyword'), ('author', 'Author'), ('institution', 'Institution')] %}
+              <option value="{{ key }}" data-url="{{ url_for('suggestions', kind=key) }}" {% if key == kind %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
         </label>
-        <label>Search value
-          <input name="term" value="{{ term }}" placeholder="Enter a keyword or ID" required>
-        </label>
+        <div class="search-field">
+          <label>Search value
+            <input name="term" value="{{ term }}" placeholder="Enter a keyword or name" required
+                   type="search" autocomplete="off" role="combobox" aria-autocomplete="list"
+                   aria-controls="suggestions" aria-expanded="false" aria-describedby="search-help">
+          </label>
+          <ul id="suggestions" class="suggestions" role="listbox" aria-label="Suggestions" hidden></ul>
+        </div>
         <button class="primary" type="submit">Search</button>
       </form>
       {% if problem %}
@@ -157,7 +172,7 @@
       {% else %}
         <div class="result-head">
           <h2>Search results</h2>
-          {% if term and not empty_catalog %}
+          {% if term and not empty_catalog and (rows or not alternatives) %}
             <span class="count" role="status">{{ rows|length }} publication{{ 's' if rows|length != 1 }}</span>
           {% endif %}
         </div>
@@ -176,10 +191,19 @@
               </tbody>
             </table>
           </div>
+        {% elif alternatives %}
+          <div class="empty-state">
+            <strong>{{ 'Did you mean?' if guessed else 'Choose a match' }}</strong>
+            <div class="alternatives">
+              {% for name in alternatives %}
+                <a href="{{ url_for('home', kind=kind, term=name) }}">{{ name }}</a>
+              {% endfor %}
+            </div>
+          </div>
         {% elif term %}
           <div class="empty-state" role="status">
             <strong>No publications found.</strong>
-            <p>Try a different keyword or ID.</p>
+            <p>Try a shorter keyword or name.</p>
           </div>
         {% else %}
           <div class="empty-state" role="status">
@@ -235,5 +259,7 @@
     {% endif %}
   </div>
 </main>
+<script id="search-data" type="application/json">{{ {kind: choices}|tojson }}</script>
+<script src="{{ url_for('static', filename='search.js') }}"></script>
 </body>
 </html>

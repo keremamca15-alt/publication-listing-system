@@ -1,6 +1,8 @@
 .DS_Store
 .venv/
-.local/
+/.local/*
+!/.local/db.ini
+!/.local/editor.hash
 __pycache__/
 *.py[cod]
 .env

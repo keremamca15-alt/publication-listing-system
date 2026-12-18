@@ -1,11 +1,14 @@
 import os
 import secrets
+import unicodedata
 import webbrowser
+from collections import Counter
 from configparser import ConfigParser
 from contextlib import closing
+from difflib import get_close_matches
 from pathlib import Path
 
-from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
+from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 import mysql.connector as mysql
 from mysql.connector.constants import ClientFlag
 from werkzeug.serving import make_server
@@ -32,6 +35,60 @@ SEARCH = {
         WHERE institution_id = %s ORDER BY publication_id
     """,
 }
+
+# Only suggest entries that have publications visible through the role's views.
+CHOICES = {
+    "keyword": "SELECT DISTINCT keyword_text FROM v_publications_by_keyword ORDER BY keyword_text",
+    "author": "SELECT DISTINCT full_name, author_id FROM v_publications_by_author ORDER BY full_name, author_id",
+    "institution": """SELECT DISTINCT institution_name, institution_id
+                      FROM v_publications_by_institution ORDER BY institution_name, institution_id""",
+}
+
+
+def search_key(text):
+    text = " ".join(text.lower().replace("ı", "i").split())
+    return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
+
+
+def search_choices(cur, kind):
+    """Map visible labels to exact SQL values, distinguishing namesakes by ID."""
+    cur.execute(CHOICES[kind])
+    records = cur.fetchall()
+    if kind == "keyword":
+        return {row[0]: row[0] for row in records}
+    counts = Counter(search_key(name) for name, _ in records)
+    return {
+        (f"{name} (ID {key})" if counts[search_key(name)] > 1 else name): key
+        for name, key in records
+    }
+
+
+def resolve_search(kind, term, choices):
+    """Return the selected label, possible alternatives and whether they are guesses."""
+    if term in choices:
+        return term, [], False
+    query = search_key(term)
+    if not query:
+        return None, [], False
+    # Existing links with numeric IDs still identify a single author or institution.
+    if kind != "keyword" and query.isdecimal():
+        return next((name for name, key in choices.items() if str(key) == query), None), [], False
+
+    names = {name: search_key(name) for name in choices}
+    matches = [name for name, key in names.items() if key == query]
+    if not matches:
+        matches = [name for name, key in names.items() if query in key]
+        matches.sort(key=lambda name: not names[name].startswith(query))
+    if len(matches) == 1:
+        return matches[0], [], False
+    if matches:
+        return None, matches, False
+
+    # A spelling suggestion always needs a click before searching for it.
+    # Swapping two letters in a short acronym (TPC → TCP) leaves only 2/3 in order.
+    cutoff = 0.66 if kind == "keyword" and len(query) == 3 else 0.75
+    near = get_close_matches(query, set(names.values()), n=3, cutoff=cutoff)
+    return None, [name for key in near for name in names if names[name] == key], bool(near)
 
 
 def connect(role):
@@ -110,6 +167,20 @@ def select_role():
     return redirect(url_for("home"))
 
 
+@app.get("/suggestions/<kind>")
+def suggestions(kind):
+    role = session.get("role")
+    if role not in DB_USERS:
+        abort(403)
+    if kind not in CHOICES:
+        abort(400)
+    try:
+        with closing(connect(role)) as conn, closing(conn.cursor()) as cur:
+            return jsonify(list(search_choices(cur, kind)))
+    except mysql.Error as error:
+        return jsonify(error=database_message(error, kind)), 503
+
+
 @app.get("/")
 def home():
     if "token" not in session:
@@ -124,23 +195,31 @@ def home():
     rows = []
     empty_catalog = False
     problem = ""
-    if term:
-        operation = kind
-        try:
-            value = term if kind == "keyword" else int(term)
-            with closing(connect(role)) as conn, closing(conn.cursor()) as cur:
-                cur.execute(SEARCH[kind], (value,))
-                rows = cur.fetchall()
+    choices = {}
+    alternatives = []
+    guessed = False
+    operation = kind
+    try:
+        with closing(connect(role)) as conn, closing(conn.cursor()) as cur:
+            choices = search_choices(cur, kind)
+            if term:
+                selected, alternatives, guessed = resolve_search(kind, term, choices)
+                if selected is not None:
+                    term = selected
+                # Keep unmatched keyword input bound as a literal SQL parameter.
+                if selected is not None or (kind == "keyword" and not alternatives):
+                    value = choices.get(term, term)
+                    cur.execute(SEARCH[kind], (value,))
+                    rows = cur.fetchall()
                 # Only the editor has direct access to publication IDs.
-                if not rows and role == "editor":
+                if not rows and not choices and role == "editor":
                     operation = "catalog"
                     cur.execute("SELECT publication_id FROM publication LIMIT 1")
                     empty_catalog = cur.fetchone() is None
-        except ValueError:
-            problem = "Enter a number for the author or institution ID."
-        except mysql.Error as error:
-            problem = database_message(error, operation)
+    except mysql.Error as error:
+        problem = database_message(error, operation)
     return render_template("index.html", role=role, kind=kind, term=term, rows=rows,
+                           choices=list(choices), alternatives=alternatives, guessed=guessed,
                            empty_catalog=empty_catalog, problem=problem)
 
 
