@@ -11,7 +11,6 @@ from pathlib import Path
 
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 import mysql.connector as mysql
-from mysql.connector.constants import ClientFlag
 from werkzeug.serving import make_server
 
 
@@ -116,7 +115,6 @@ def connect(role):
     return mysql.connect(
         host="localhost", database="PublicationListingSystem", user=user,
         password=password, autocommit=True, connection_timeout=5, **options,
-        client_flags=[ClientFlag.FOUND_ROWS],  # UPDATE counts matching IDs.
     )
 
 
@@ -203,7 +201,7 @@ def home():
     kind = request.args.get("kind", "keyword")
     if kind not in SEARCH:
         abort(400)
-    term = request.args.get("term", "SQL" if kind == "keyword" else "").strip()
+    term = request.args.get("term", "").strip()
     rows = []
     title_rows = []
     selected = None
@@ -271,6 +269,31 @@ def publication_authors(form):
     return ids
 
 
+def update_publication(cur, publication_id, title, year):
+    # Write only the supplied columns. The editor can read only the ID directly.
+    if title and year is not None:
+        cur.execute(
+            "UPDATE publication SET title = %s, publication_year = %s WHERE publication_id = %s",
+            (title, year, publication_id),
+        )
+    elif title:
+        cur.execute("UPDATE publication SET title = %s WHERE publication_id = %s",
+                    (title, publication_id))
+    else:
+        cur.execute("UPDATE publication SET publication_year = %s WHERE publication_id = %s",
+                    (year, publication_id))
+
+    # MySQL's default row count includes only rows whose values changed.
+    if cur.rowcount > 0:
+        flash("Publication updated.")
+        return
+    cur.execute("SELECT publication_id FROM publication WHERE publication_id = %s", (publication_id,))
+    if cur.fetchone() is None:
+        flash("Publication ID not found.", "error")
+    else:
+        flash("No changes made. The entered values already match this publication.", "info")
+
+
 @app.post("/change/<action>")
 def change(action):
     if session.get("role") != "editor":
@@ -284,13 +307,20 @@ def change(action):
             raise ValueError("Confirm deletion before removing a publication.")
         if action in ("update", "delete"):
             publication_id = form.get("id", type=int)
-            if publication_id is None:
-                raise ValueError("Enter a numeric publication ID.")
+            if publication_id is None or publication_id < 1:
+                raise ValueError("Enter a positive publication ID.")
         if action in ("add", "update"):
             title = form.get("title", "").strip()
-            year = form.get("year", type=int)
-            if not title or len(title) > 255 or year is None or not 1 <= year <= 9999:
+            year_text = form.get("year", "").strip()
+            year = form.get("year", type=int) if year_text else None
+            if len(title) > 255:
+                raise ValueError("The title must be at most 255 characters long.")
+            if year_text and (year is None or not 1 <= year <= 9999):
+                raise ValueError("Enter a whole number between 1 and 9999 for the year.")
+            if action == "add" and (not title or year is None):
                 raise ValueError("Enter a title and a year between 1 and 9999.")
+            if action == "update" and not title and year is None:
+                raise ValueError("Enter a new title, a new year, or both.")
         if action == "add":
             venue_id = form.get("venue", type=int)
             if venue_id is None or venue_id < 1:
@@ -304,15 +334,7 @@ def change(action):
                 flash(f"Created publication {result[-1]}.")
                 return redirect(url_for("home", kind="author", term=author_ids[0]))
             elif action == "update":
-                cur.execute(
-                    "UPDATE publication SET title = %s, publication_year = %s "
-                    "WHERE publication_id = %s",
-                    (title, year, publication_id),
-                )
-                if cur.rowcount:
-                    flash("Publication updated.")
-                else:
-                    flash("Publication ID not found.", "error")
+                update_publication(cur, publication_id, title, year)
             else:
                 cur.callproc("sp_delete_publication", (publication_id,))
                 flash("Publication deleted.")

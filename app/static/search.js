@@ -3,7 +3,7 @@
   const { kind, term } = form.elements;
   const list = document.getElementById("suggestions");
   const choices = JSON.parse(document.getElementById("search-data").textContent);
-  const examples = { keyword: "SQL or Computer Networks", author: "Ada Yilmaz", institution: "Cedar Valley University" };
+  const placeholders = { keyword: "", author: "e.g. Ada Yilmaz", institution: "e.g. Cedar Valley University" };
   let active = -1;
 
   function normalize(text) {
@@ -43,12 +43,13 @@
 
   function choose(option) {
     term.value = option.textContent;
+    term.setCustomValidity("");
     closeList();
     form.requestSubmit();
   }
 
   function setPlaceholder() {
-    term.placeholder = "e.g. " + examples[kind.value];
+    term.placeholder = placeholders[kind.value];
   }
 
   setPlaceholder();

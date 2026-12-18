@@ -85,6 +85,7 @@
     .empty-state p { margin: 0; }
     .message, .problem { padding: 13px 16px; border-radius: 10px; border: 1px solid #c5ddcf; background: #eaf4ed; color: #24583f; margin: 0 0 18px; font-size: .9rem; overflow-wrap: anywhere; }
     .problem { margin: 0 25px 25px; }
+    .message.info { background: #f1f5fa; color: #344b63; border-color: #cfdae7; }
     .problem, .message.error { color: #922f38; border-color: #edc6ca; background: #fff3f3; }
     .editor-panel .panel-heading { padding-bottom: 19px; }
     .operation { border-top: 1px solid var(--line); }
@@ -154,6 +155,8 @@
   {% for category, message in get_flashed_messages(with_categories=true) %}
     {% if category == 'error' %}
       <p class="message error" role="alert">{{ message }}</p>
+    {% elif category == 'info' %}
+      <p class="message info" role="status">{{ message }}</p>
     {% else %}
       <p class="message" role="status">{{ message }}</p>
     {% endif %}
@@ -174,7 +177,7 @@
         </label>
         <div class="search-field">
           <label>Search value
-            <input name="term" value="{{ term }}" placeholder="Enter a keyword, title or name" required
+            <input name="term" value="{{ term }}" pattern=".*\S.*" required
                    type="search" autocomplete="off" role="combobox" aria-autocomplete="list"
                    aria-controls="suggestions" aria-expanded="false" aria-describedby="search-help">
           </label>
@@ -184,11 +187,11 @@
       </form>
       {% if problem %}
         <p class="problem" role="alert">{{ problem }}</p>
-      {% else %}
+      {% elif term %}
         <div class="result-head">
           <h2>Search results</h2>
           {% set total = rows|length + title_rows|length %}
-          {% if term and not empty_catalog and (total or not alternatives) %}
+          {% if not empty_catalog and (total or not alternatives) %}
             <span class="count" role="status">{{ total }} publication{{ 's' if total != 1 }}</span>
           {% endif %}
         </div>
@@ -204,11 +207,6 @@
                 <a href="{{ url_for('home', kind=kind, term=name) }}">{{ name }}</a>
               {% endfor %}
             </div>
-          </div>
-        {% elif not term %}
-          <div class="empty-state" role="status">
-            <strong>Start a search</strong>
-            <p>Enter a search value to view matching publications.</p>
           </div>
         {% elif not total %}
           <div class="empty-state" role="status">
@@ -255,11 +253,13 @@
               {% if action in ['update', 'delete'] %}
                 <label>Publication ID <input type="number" name="id" min="1" placeholder="e.g. 42" required></label>
               {% endif %}
-              {% if action in ['add', 'update'] %}
-                <label>Title <input name="title" maxlength="255" placeholder="Publication title" required></label>
+              {% if action == 'update' %}
+                <p class="small-text">Change the title, the year, or both. Leave a field blank to keep its current value.</p>
+                <label>Title <input name="title" maxlength="255" placeholder="New title"></label>
+                <label>Year <input type="number" name="year" min="1" max="9999" placeholder="New year"></label>
+              {% elif action == 'add' %}
+                <label>Title <input name="title" maxlength="255" pattern=".*\S.*" placeholder="Publication title" required></label>
                 <label>Year <input type="number" name="year" min="1" max="9999" placeholder="e.g. 2026" required></label>
-              {% endif %}
-              {% if action == 'add' %}
                 <label>Type
                   <select name="type">
                     <option value="book">Book</option>
@@ -305,6 +305,7 @@
   </div>
 </main>
 <script id="search-data" type="application/json">{{ {kind: choices}|tojson }}</script>
+<script src="{{ url_for('static', filename='validation.js') }}"></script>
 <script src="{{ url_for('static', filename='search.js') }}"></script>
 {% if authors %}<script src="{{ url_for('static', filename='authors.js') }}"></script>{% endif %}
 </body>
