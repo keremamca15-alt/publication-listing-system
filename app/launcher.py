@@ -235,10 +235,6 @@ def main():
     print("1/4  Checking Python and project dependencies.", flush=True)
     prepare_python()
     with project_lock():
-        if not WINDOWS and not args.check:
-            with socket.socket() as sock:
-                if sock.connect_ex(("127.0.0.1", 2230)) == 0:
-                    raise RuntimeError("Port 2230 is in use. Close the running app and try again.")
         install_dependencies()
         base = locate_mysql(LOCAL)
         print(f"2/4  Starting private MySQL {version(base)} from {base}.", flush=True)

@@ -31,9 +31,10 @@ select an existing installation, set `MYSQL_BASEDIR` to the folder containing
 `bin`. No system MySQL service is required. The private server uses a Unix
 socket on macOS and a temporary port on 127.0.0.1 on Windows.
 
-On first launch, the scripts load SQL files 01–06, generate local passwords and
-check both roles. Later launches reuse the database in `.local/demo`. Keep
-`.local/demo` private. The optional bonus script runs separately.
+On first launch, the scripts load SQL files 01–06 and check both roles.
+The `.local/demo` folder stores the database files and the generated MySQL
+passwords for the root, Reader and Editor accounts. The launcher reuses
+these files on subsequent runs. The optional bonus script runs separately.
 
 For setup and connection checks without opening the browser, run
 `./Start.command --check` or `.\Start.cmd --check`. The private server stops
@@ -96,10 +97,8 @@ py -3 -m venv .venv
 
 ## Opening the Application
 
-The application opens automatically in your browser. If it does not open,
-use the URL printed in the terminal.
-
-- **Windows** selects an available local port on each launch. The URL may change.
-- **macOS** uses http://127.0.0.1:2230/.
+On macOS and Windows, the application uses an available local port and opens
+automatically in your browser. The URL may change on each launch. If the
+browser does not open, use the URL printed in the terminal.
 
 Press `Ctrl+C` to stop the application.
