@@ -7,6 +7,5 @@
 __pycache__/
 *.py[cod]
 .env
-phase2_normalization_example.sql
 BASLAT.cmd
 ORNEK_VERI.sql
