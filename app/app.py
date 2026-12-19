@@ -377,8 +377,9 @@ def change(action):
 
 
 def start_local():
-    # Bind the port before opening the browser so the first page is ready.
-    with make_server("127.0.0.1", 2230, app) as server:
+    # Port 0 lets Windows assign an available port when the server binds.
+    port = 0 if os.name == "nt" else 2230
+    with make_server("127.0.0.1", port, app) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"Publication Listing: {url}\nPress Ctrl+C to stop.", flush=True)
         webbrowser.open(url)

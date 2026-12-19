@@ -96,8 +96,10 @@ py -3 -m venv .venv
 
 ## Opening the Application
 
-The application opens automatically at:
+The application opens automatically in your browser. If it does not open,
+use the URL printed in the terminal.
 
-http://127.0.0.1:2230/
+- **Windows** selects an available local port on each launch. The URL may change.
+- **macOS** uses http://127.0.0.1:2230/.
 
 Press `Ctrl+C` to stop the application.
